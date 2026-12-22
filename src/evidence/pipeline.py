@@ -13,6 +13,7 @@ from src.evidence.context import check_visual_context
 from src.evidence.geometry import resolve_asset_path, validate_bbox
 from src.evidence.numbers import extract_observations
 from src.evidence.routing import route_record
+from src.evidence.structured import structured_json_to_text
 from src.evidence.storage import (
     compute_run_fingerprint,
     sha256_file,
@@ -87,18 +88,31 @@ def run_phase3(
 
     for rec in raw_records:
         ev_id = rec["evidence_id"]
-        clean_text = clean_prose(rec.get("extracted_content"))
+        asset_reasons: list[str] = []
+        resolved_content_path = None
+        for field in ("content_file_path", "visual_asset_path"):
+            resolved, err = resolve_asset_path(rec.get(field), input_root)
+            if err:
+                asset_reasons.append(err)
+            if field == "content_file_path":
+                resolved_content_path = resolved
+
+        raw_text = rec.get("extracted_content")
+        if not raw_text and rec.get("content_type") in {"chart", "table"}:
+            struct_text, struct_err = structured_json_to_text(
+                resolved_content_path, rec.get("content_type")
+            )
+            if struct_err:
+                asset_reasons.append(struct_err)
+            elif struct_text:
+                raw_text = struct_text
+
+        clean_text = clean_prose(raw_text)
         observations, num_reasons = extract_observations(clean_text, ev_id)
 
         geom_ok, geom_reason = validate_bbox(
             rec.get("bbox"), rec.get("page_width"), rec.get("page_height")
         )
-
-        asset_reasons: list[str] = []
-        for field in ("content_file_path", "visual_asset_path"):
-            _, err = resolve_asset_path(rec.get(field), input_root)
-            if err:
-                asset_reasons.append(err)
 
         ctx_reasons = check_visual_context(rec, known_parent_ids)
         running_hf = is_running_header_or_footer(

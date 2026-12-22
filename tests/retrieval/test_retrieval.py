@@ -67,3 +67,37 @@ def test_evaluation_sanity_bounds() -> None:
     assert agg["HitRate@5"] == 0.5
     assert agg["MAP@5"] <= agg["HitRate@5"]
     assert agg["NDCG@5"] <= agg["HitRate@5"]
+
+
+def test_lexical_excludes_headers_and_footers(tmp_path: Path) -> None:
+    chunks_path = tmp_path / "chunks.jsonl"
+    chunks = [
+        {"chunk_id": "h1", "type": "header", "text": "Economic Survey 2024-25", "refs": [{}]},
+        {"chunk_id": "f1", "type": "footer", "text": "126", "refs": [{}]},
+        {"chunk_id": "b1", "type": "text_block", "text": "Economic Survey onion production", "refs": [{}]},
+    ]
+    chunks_path.write_text("\n".join(json.dumps(c) for c in chunks) + "\n", encoding="utf-8")
+    lex = LexicalRetriever(chunks_path)
+    hits = lex.search("Economic Survey 126", top_k=5)
+    assert [h["chunk_id"] for h in hits] == ["b1"]
+
+
+def test_unresolved_queries_excluded_from_denominator() -> None:
+    queries = [
+        {"query": "q1", "expected": {"document_id": "doc_1", "pdf_page": 1}},
+        {
+            "query": "q5_unresolved",
+            "expected": {"document_id": "doc_6886c2cff82d", "pdf_page": 120},
+            "status": "unresolved",
+            "reason": "expected_values_not_found_in_source",
+        },
+    ]
+
+    def mock_search(q: str, k: int):
+        return [{"chunk_id": "a", "metadata": {"document_id": "doc_1", "pdf_page": 1}}]
+
+    res = evaluate_retrieval(queries, mock_search, k=5)
+    assert res["denominator"] == 1
+    assert res["unresolved_count"] == 1
+    assert res["aggregate"]["HitRate@5"] == 1.0
+    assert res["unresolved_cases"][0]["query"] == "q5_unresolved"

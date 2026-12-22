@@ -114,3 +114,34 @@ def test_pipeline_build_determinism_and_failure_safety(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Corrupt JSONL"):
         run_phase3(in_root, out_root, mode="build")
     assert (out_root / "CURRENT").read_text(encoding="utf-8").strip() == f"runs/{m1['fingerprint']}"
+
+
+def test_structured_json_and_table_readiness(tmp_path: Path) -> None:
+    from src.evidence.context import check_visual_context
+    from src.evidence.structured import structured_json_to_text
+
+    # Valid chart JSON
+    chart_p = tmp_path / "c1.json"
+    chart_p.write_text(
+        json.dumps({"raw_chart_table_text": "Chart IV.12\n2021-22 India 31.7\n2023-24 India 21.3"}),
+        encoding="utf-8",
+    )
+    txt, err = structured_json_to_text(chart_p, "chart")
+    assert err is None
+    assert "31.7" in txt and "21.3" in txt
+
+    # Malformed and empty JSON
+    bad_p = tmp_path / "bad.json"
+    bad_p.write_text("{bad", encoding="utf-8")
+    assert structured_json_to_text(bad_p, "table") == (None, "malformed_structured_json")
+
+    empty_p = tmp_path / "empty.json"
+    empty_p.write_text("{}", encoding="utf-8")
+    assert structured_json_to_text(empty_p, "table") == (None, "empty_structured_json")
+
+    # Table with content_file_path but no visual_asset_path should not fail context check
+    reasons = check_visual_context(
+        {"content_type": "table", "content_file_path": "tables/t1.json", "visual_asset_path": None},
+        set(),
+    )
+    assert reasons == []

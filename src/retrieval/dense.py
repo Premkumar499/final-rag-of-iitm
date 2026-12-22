@@ -25,10 +25,11 @@ def dense_search(
 
     client = chromadb.PersistentClient(path=str(chroma_dir))
     col = client.get_collection(collection_name)
+    effective_where = where if where is not None else {"type": {"$nin": ["header", "footer"]}}
     res = col.query(
         query_embeddings=[q_vec],
         n_results=top_k,
-        where=where,
+        where=effective_where,
         include=["documents", "metadatas", "distances"],
     )
 

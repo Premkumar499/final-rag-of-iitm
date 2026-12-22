@@ -19,11 +19,18 @@ def check_visual_context(
             pass
 
     content_type = record.get("content_type")
-    if content_type in {"table", "chart"}:
+    if content_type == "chart":
         if not record.get("content_file_path") and not record.get("extracted_content"):
-            reasons.append(f"missing_{content_type}_content")
+            reasons.append("missing_chart_content")
         if not record.get("visual_asset_path"):
-            reasons.append(f"missing_{content_type}_visual_asset")
+            reasons.append("missing_chart_visual_asset")
+    elif content_type == "table":
+        if not record.get("content_file_path") and not record.get("extracted_content"):
+            reasons.append("missing_table_content")
+        # Native pdfplumber tables have structured JSON without a cropped PNG;
+        # only require visual_asset_path if content_file_path is also missing.
+        if not record.get("visual_asset_path") and not record.get("content_file_path"):
+            reasons.append("missing_table_visual_asset")
     elif content_type == "figure":
         if not record.get("visual_asset_path"):
             reasons.append("missing_figure_visual_asset")

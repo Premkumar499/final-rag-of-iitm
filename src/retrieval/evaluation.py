@@ -76,15 +76,30 @@ def evaluate_retrieval(
     search_fn: Any,
     k: int = 5,
 ) -> dict[str, Any]:
-    """Compute aggregate metrics and per-query breakdown."""
+    """Compute aggregate metrics (excluding unresolved queries) and per-query breakdown."""
     if not queries:
-        return {"aggregate": {}, "per_query": []}
+        return {"aggregate": {}, "denominator": 0, "per_query": [], "unresolved_cases": []}
 
     per_query: list[dict[str, Any]] = []
+    unresolved_cases: list[dict[str, Any]] = []
     metric_keys = [f"Precision@{k}", f"Recall@{k}", f"HitRate@{k}", "MRR", f"MAP@{k}", f"NDCG@{k}"]
     sums = {m: 0.0 for m in metric_keys}
+    scored_count = 0
 
     for q in queries:
+        if q.get("status") == "unresolved":
+            unresolved_cases.append(
+                {
+                    "query": q["query"],
+                    "expected": q.get("expected"),
+                    "status": "unresolved",
+                    "reason": q.get("reason", "unresolved_ground_truth"),
+                    "audit_evidence": q.get("audit_evidence"),
+                }
+            )
+            continue
+
+        scored_count += 1
         results = search_fn(q["query"], k)
         q_scores = score_single_query(
             results,
@@ -111,6 +126,16 @@ def evaluate_retrieval(
             }
         )
 
-    n = len(queries)
-    aggregate = {m: round(sums[m] / n, 4) for m in metric_keys}
-    return {"aggregate": aggregate, "per_query": per_query}
+    aggregate = (
+        {m: round(sums[m] / scored_count, 4) for m in metric_keys}
+        if scored_count > 0
+        else {}
+    )
+    return {
+        "aggregate": aggregate,
+        "denominator": scored_count,
+        "total_queries": len(queries),
+        "unresolved_count": len(unresolved_cases),
+        "per_query": per_query,
+        "unresolved_cases": unresolved_cases,
+    }

@@ -13,12 +13,16 @@ from sklearn.metrics.pairwise import cosine_similarity
 class LexicalRetriever:
     """In-memory TF-IDF retriever over a Phase 4 chunks.jsonl file."""
 
-    def __init__(self, chunks_path: Path) -> None:
+    def __init__(self, chunks_path: Path, exclude_types: set[str] | None = None) -> None:
+        self.exclude_types = exclude_types if exclude_types is not None else {"header", "footer"}
         self.chunks: list[dict[str, Any]] = []
         with open(chunks_path, "r", encoding="utf-8") as f:
             for line in f:
                 if line.strip():
-                    self.chunks.append(json.loads(line))
+                    c = json.loads(line)
+                    if c.get("type") in self.exclude_types:
+                        continue
+                    self.chunks.append(c)
 
         self.texts = [c.get("text") or "" for c in self.chunks]
         self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
