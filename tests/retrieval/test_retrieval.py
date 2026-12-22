@@ -101,3 +101,53 @@ def test_unresolved_queries_excluded_from_denominator() -> None:
     assert res["unresolved_count"] == 1
     assert res["aggregate"]["HitRate@5"] == 1.0
     assert res["unresolved_cases"][0]["query"] == "q5_unresolved"
+
+
+def test_independent_denominator_and_separate_buckets() -> None:
+    # 3 hits on the same page with total_relevant=1 must not change the denominator to 3
+    s = score_single_query(
+        [
+            {"chunk_id": "a", "metadata": {"document_id": "doc_1", "pdf_page": 1}},
+            {"chunk_id": "b", "metadata": {"document_id": "doc_1", "pdf_page": 1}},
+            {"chunk_id": "c", "metadata": {"document_id": "doc_1", "pdf_page": 1}},
+        ],
+        {"document_id": "doc_1", "pdf_page": 1},
+        k=5,
+        total_relevant=1,
+    )
+    assert s["Recall@5"] == 1.0
+    assert s["MAP@5"] == 1.0
+    assert s["NDCG@5"] == 1.0
+
+    # Multi-target conflict / two-doc recall checks distinct targets
+    mt = score_single_query(
+        [{"chunk_id": "a", "metadata": {"document_id": "doc_1", "pdf_page": 49}}],
+        {
+            "targets": [
+                {"document_id": "doc_1", "pdf_page": 49},
+                {"document_id": "doc_2", "pdf_page": 46},
+            ]
+        },
+        k=5,
+    )
+    assert mt["HitRate@5"] == 1.0
+    assert mt["Recall@5"] == 0.5
+
+    queries = [
+        {"id": "q_ans", "query": "ans", "status": "answer", "expected": {"document_id": "doc_1", "pdf_page": 1}},
+        {"id": "q_ref", "query": "ref", "status": "refuse"},
+        {"id": "q_conf", "query": "conf", "status": "conflict", "expected": {"targets": [{"document_id": "doc_1", "pdf_page": 1}, {"document_id": "doc_2", "pdf_page": 2}]}},
+        {"id": "q_err", "query": "err", "status": "answer", "expected": {"document_id": "doc_1", "pdf_page": 1}},
+    ]
+
+    def mock_search(q: str, k: int):
+        if q == "err":
+            raise RuntimeError("backend timeout")
+        return [{"chunk_id": "x", "metadata": {"document_id": "doc_1", "pdf_page": 1}}]
+
+    res = evaluate_retrieval(queries, mock_search, k=5)
+    assert res["denominator"] == 2
+    assert res["refuse_count"] == 1
+    assert res["conflict_count"] == 1
+    assert res["error_count"] == 1
+    assert res["error_cases"][0]["id"] == "q_err"

@@ -28,20 +28,24 @@ class LexicalRetriever:
         self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
         self.matrix = self.vectorizer.fit_transform(self.texts) if self.texts else None
 
-    def search(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
-        """Return top-k lexical matches."""
+    def search(
+        self, query: str, top_k: int = 10, document_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Return top-k lexical matches, optionally filtered by document_id."""
         if self.matrix is None or not self.chunks:
             return []
         q_vec = self.vectorizer.transform([query])
         sims = cosine_similarity(q_vec, self.matrix)[0]
-        top_indices = sims.argsort()[::-1][:top_k]
+        top_indices = sims.argsort()[::-1]
 
         hits: list[dict[str, Any]] = []
         for idx in top_indices:
             score = float(sims[idx])
             if score <= 0:
-                continue
+                break
             c = self.chunks[int(idx)]
+            if document_id and c.get("document_id") != document_id:
+                continue
             ref = (c.get("refs") or [{}])[0]
             hits.append(
                 {
@@ -58,4 +62,6 @@ class LexicalRetriever:
                     "source": "lexical",
                 }
             )
+            if len(hits) >= top_k:
+                break
         return hits

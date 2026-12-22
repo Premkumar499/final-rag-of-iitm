@@ -8,6 +8,9 @@ import time
 from typing import Sequence
 
 import requests
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def _l2_normalize(vec: list[float]) -> list[float]:
@@ -24,11 +27,13 @@ class BGEEmbedder:
         self._is_openrouter = (
             not self._is_gguf
             and ("/" in model_name)
-            and bool(os.environ.get("OPENROUTER_API_KEY"))
         )
 
         if self._is_openrouter:
-            self.api_key = os.environ["OPENROUTER_API_KEY"]
+            api_key = os.environ.get("OPENROUTER_API_KEY")
+            if not api_key:
+                raise ValueError(f"OPENROUTER_API_KEY is required for OpenRouter model '{model_name}'")
+            self.api_key = api_key
             self.model = None
             self.llm = None
         elif self._is_gguf:

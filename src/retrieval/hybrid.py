@@ -8,6 +8,8 @@ from typing import Any
 from src.retrieval.dense import dense_search
 from src.retrieval.lexical import LexicalRetriever
 
+_LEXICAL_CACHE: dict[Path, LexicalRetriever] = {}
+
 
 def reciprocal_rank_fusion(
     ranked_lists: list[list[dict[str, Any]]],
@@ -41,15 +43,25 @@ def hybrid_search(
     collection_name: str = "semantic_tfidf",
     top_k: int = 10,
     embedder: Any = None,
+    document_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run dense + lexical search and fuse with RRF."""
+    where: dict[str, Any] = {"type": {"$nin": ["header", "footer"]}}
+    if document_id:
+        where = {"$and": [where, {"document_id": document_id}]}
+
     dense_hits = dense_search(
         query=query,
         chroma_dir=chroma_dir,
         collection_name=collection_name,
         top_k=top_k * 2,
+        where=where,
         embedder=embedder,
     )
-    lex = LexicalRetriever(chunks_path)
-    lex_hits = lex.search(query=query, top_k=top_k * 2)
+    resolved_chunks = chunks_path.resolve()
+    lex = _LEXICAL_CACHE.get(resolved_chunks)
+    if lex is None:
+        lex = LexicalRetriever(resolved_chunks)
+        _LEXICAL_CACHE[resolved_chunks] = lex
+    lex_hits = lex.search(query=query, top_k=top_k * 2, document_id=document_id)
     return reciprocal_rank_fusion([dense_hits, lex_hits], top_k=top_k)
