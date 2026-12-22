@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/chatarea.tsx","./src/components/inspectorpanel.tsx","./src/components/modalitybadge.tsx","./src/components/sidebar.tsx","./src/data/mockdata.ts","./src/services/ragapi.ts"],"version":"5.9.3"}
