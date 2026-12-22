@@ -1,0 +1,12 @@
+{
+  "mode": "preview",
+  "phase3_root": "Data/phase_03",
+  "output_root": "Data/phase_04",
+  "allow_network": false,
+  "tokenizer_path": null,
+  "experiments": [
+    {"id": "semantic_tfidf", "strategy": "semantic", "size": 1200, "overlap": 0}
+  ],
+  "structured": {"table": "row", "chart": "observation", "map": "location"},
+  "cross_page_body": false
+}
