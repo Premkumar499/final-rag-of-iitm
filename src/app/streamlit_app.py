@@ -17,8 +17,8 @@ from src.app.highlighter import render_page_highlights
 from src.app.rag_pipeline import answer_query
 from src.indexing.embedder import BGEEmbedder
 
-st.set_page_config(page_title="Multimodal RAG", layout="wide")
-st.title("Multimodal RAG — Financial & Government Reports")
+st.set_page_config(page_title="PRAMANA", layout="wide")
+st.title("PRAMANA — Financial & Government Reports")
 
 CHUNKS_PATH = Path("Data/phase_04/runs/fe91c16ccb1eab0a_fa3464e64383/semantic_tfidf/chunks.jsonl")
 

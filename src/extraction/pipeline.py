@@ -13,7 +13,10 @@ import argparse
 import hashlib
 import json
 import os
-import resource
+try:
+    import resource
+except ImportError:
+    resource = None  # Unix-only module; unavailable on Windows
 import sys
 
 # Match Apple Silicon M2 4 performance cores to avoid E-core oversubscription
@@ -123,6 +126,8 @@ def _crop_and_save(
 
 def _get_peak_rss_mb() -> float:
     """Return peak resident set size in MB (macOS reports bytes, Linux reports KB)."""
+    if resource is None:
+        return 0.0
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if sys.platform == "darwin":
         return round(rss / (1024 * 1024), 2)
