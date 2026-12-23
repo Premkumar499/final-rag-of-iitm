@@ -5,3 +5,11 @@ paddleocr[doc-parser]>=3.8.0
 Pillow>=10.0.0
 requests>=2.31.0
 pytest>=8.0.0
+
+1st Terminal Command:
+uvicorn src.app.server:app --reload --port 7000
+
+2nd Terminal Command:
+cd frontend
+npm install
+npm run dev
