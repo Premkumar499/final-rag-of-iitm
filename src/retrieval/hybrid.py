@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from langsmith import traceable
+
 from src.retrieval.dense import dense_search
 from src.retrieval.lexical import LexicalRetriever
 
@@ -36,6 +38,16 @@ def reciprocal_rank_fusion(
     return fused
 
 
+@traceable(
+    name="retrieval.hybrid_search",
+    run_type="retriever",
+    process_inputs=lambda d: {
+        "query": d.get("query"),
+        "collection_name": d.get("collection_name"),
+        "top_k": d.get("top_k"),
+        "document_id": d.get("document_id"),
+    },
+)
 def hybrid_search(
     query: str,
     chroma_dir: Path,

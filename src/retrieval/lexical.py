@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from langsmith import traceable
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -28,6 +29,7 @@ class LexicalRetriever:
         self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
         self.matrix = self.vectorizer.fit_transform(self.texts) if self.texts else None
 
+    @traceable(name="retrieval.lexical_search", run_type="retriever")
     def search(
         self, query: str, top_k: int = 10, document_id: str | None = None
     ) -> list[dict[str, Any]]:

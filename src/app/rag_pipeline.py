@@ -2,18 +2,43 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import json
+import os
+from pathlib import Path
 from typing import Any, Callable
 
-from src.app.generator import generate_answer
+from dotenv import load_dotenv
+from langsmith import traceable
+
+from src.app.generator import generate_answer, reformulate_query_from_image
+from src.app.image_ocr import extract_image_text_chandra
 from src.context.context_builder import build_context
 from src.context.query_understanding import analyze_query
 from src.indexing.embedder import BGEEmbedder
 from src.retrieval.hybrid import hybrid_search
 from src.verification.verifier import detect_conflicts, verify_evidence_support
 
+load_dotenv()
 
+
+def _trace_inputs(inputs: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "query": inputs.get("query"),
+        "top_k": inputs.get("top_k"),
+        "has_image": bool(inputs.get("image_bytes")),
+        "image_filename": inputs.get("image_filename"),
+    }
+
+
+@traceable(
+    name="multimodal_rag.answer_query",
+    run_type="chain",
+    metadata={
+        "agent_id": os.environ.get("LANGSMITH_AGENT_ID", "multimodal-rag"),
+        "environment": os.environ.get("LANGSMITH_AGENT_ENVIRONMENT", "production"),
+    },
+    process_inputs=_trace_inputs,
+)
 def answer_query(
     query: str,
     chroma_dir: Path = Path("Data/phase_05/chroma/semantic_tfidf"),
@@ -21,9 +46,18 @@ def answer_query(
     embedder: Any = None,
     top_k: int = 10,
     generator_fn: Callable[[str, str], str] | None = None,
+    image_bytes: bytes | None = None,
+    image_filename: str = "upload.png",
 ) -> dict[str, Any]:
     """Run query understanding -> hybrid retrieval -> context -> Groq answer -> verification."""
-    q_info = analyze_query(query)
+    image_text = ""
+    search_query = query
+    if image_bytes:
+        image_text = extract_image_text_chandra(image_bytes, filename=image_filename)
+        if image_text:
+            search_query = reformulate_query_from_image(query, image_text)
+
+    q_info = analyze_query(search_query)
     if embedder is None:
         embedder = BGEEmbedder("qwen/qwen3-embedding-4b")
 
@@ -88,8 +122,17 @@ def answer_query(
     conflicts = detect_conflicts(hits)
 
     gen = generator_fn or generate_answer
-    answer = gen(q_info["clean_query"], ctx["context_text"])
-    verification = verify_evidence_support(answer, ctx["context_text"], ctx["citations"])
+    full_context = (
+        "=== UPLOADED IMAGE CONTENT (USER UPLOAD — COPY VERBATIM, DO NOT ALTER) ===\n"
+        f"{image_text}\n"
+        "=== END UPLOADED IMAGE CONTENT ===\n\n"
+        "=== KNOWLEDGE BASE CHUNKS ===\n"
+        f"{ctx['context_text']}"
+        if image_text
+        else ctx["context_text"]
+    )
+    answer = gen(query, full_context)
+    verification = verify_evidence_support(answer, full_context, ctx["citations"])
 
     return {
         "query": q_info["clean_query"],
@@ -97,5 +140,6 @@ def answer_query(
         "citations": ctx["citations"],
         "verification": verification,
         "conflicts": conflicts,
+        "image_text": image_text,
     }
 

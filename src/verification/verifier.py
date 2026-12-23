@@ -6,6 +6,8 @@ import re
 from collections import defaultdict
 from typing import Any
 
+from langsmith import traceable
+
 _NUM_RE = re.compile(r"\b[0-9]+(?:,[0-9]{2,3})*(?:\.[0-9]+)?\b")
 _CIT_RE = re.compile(r"\[(\d+)\]")
 _UNIT_RE = re.compile(
@@ -32,6 +34,7 @@ def _normalize_unit(u: str) -> str:
     return low
 
 
+@traceable(name="verification.verify_evidence_support", run_type="chain")
 def verify_evidence_support(
     answer_text: str,
     context_text: str,
@@ -98,6 +101,7 @@ def _topic_tokens(text: str) -> set[str]:
     return {w for w in words if w not in _STOPWORDS}
 
 
+@traceable(name="verification.detect_conflicts", run_type="chain")
 def detect_conflicts(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Flag potential numeric conflicts across different documents for the same period and topic."""
     period_re = re.compile(r"\b(20[0-9]{2}[–-][0-9]{2}|FY[0-9]{2})\b")

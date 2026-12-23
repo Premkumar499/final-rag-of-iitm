@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from langsmith import traceable
+
 
 def decompose_query(clean_query: str) -> list[str]:
     """Decompose multi-entity/combined questions into sub-queries for retrieval."""
@@ -34,6 +36,7 @@ _FOLLOWUP_RE = re.compile(
 )
 
 
+@traceable(name="context.analyze_query", run_type="chain")
 def analyze_query(
     raw_query: str,
     prior_context: dict[str, Any] | None = None,

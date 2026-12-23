@@ -6,10 +6,21 @@ from pathlib import Path
 from typing import Any
 
 import chromadb
+from langsmith import traceable
 
 from src.indexing.embedder import BGEEmbedder
 
 
+@traceable(
+    name="retrieval.dense_search",
+    run_type="retriever",
+    process_inputs=lambda d: {
+        "query": d.get("query"),
+        "collection_name": d.get("collection_name"),
+        "top_k": d.get("top_k"),
+        "where": d.get("where"),
+    },
+)
 def dense_search(
     query: str,
     chroma_dir: Path,

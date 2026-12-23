@@ -50,17 +50,26 @@ query = st.text_input(
     "Ask a question:",
     placeholder="e.g., According to Chart IV.13 of the Economic Survey 2024-25, what was the all-India tomato production in 2023-24?",
 )
+uploaded_image = st.file_uploader("Upload an image to compare (optional)", type=["png", "jpg", "jpeg"])
 
 if st.button("Ask", type="primary") and query.strip():
     with st.spinner("Searching & reasoning..."):
-        res = answer_query(query, embedder=_load_embedder(), top_k=top_k)
+        res = answer_query(
+            query,
+            embedder=_load_embedder(),
+            top_k=top_k,
+            image_bytes=uploaded_image.getvalue() if uploaded_image else None,
+            image_filename=uploaded_image.name if uploaded_image else "upload.png",
+        )
 
     raw_ans = res["answer"]
     selected_ranks: list[int] = []
     display_ans = raw_ans
     reasoning = ""
     try:
-        cleaned = raw_ans.strip().removeprefix("```json").removesuffix("```").strip()
+        import re as _re
+        cleaned = _re.sub(r"<think>.*?</think>", "", raw_ans, flags=_re.DOTALL).strip()
+        cleaned = cleaned.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
         parsed = json.loads(cleaned)
         display_ans = parsed.get("answer", raw_ans)
         reasoning = parsed.get("reasoning", "")
@@ -71,9 +80,12 @@ if st.button("Ask", type="primary") and query.strip():
     col1, col2 = st.columns([1, 1])
     with col1:
         st.subheader("Answer")
-        st.write(display_ans)
+        st.markdown(display_ans)
         if reasoning:
             st.caption(f"Reasoning: {reasoning}")
+        if res.get("image_text"):
+            with st.expander("Extracted text from uploaded image (Chandra OCR)", expanded=False):
+                st.code(res["image_text"])
 
     with col2:
         st.subheader("Highlighted Source Pages")

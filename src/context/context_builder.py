@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from langsmith import traceable
 
+
+@traceable(name="context.build_context", run_type="chain")
 def build_context(
     hits: list[dict[str, Any]],
     max_chars: int = 8000,
